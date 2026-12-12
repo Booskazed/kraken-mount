@@ -12,7 +12,8 @@ When Kraken Mount builds or refreshes a game's cache, it adds `libScePlayGo.sprx
 `fakelib/` if both are true:
 
 - the game's `eboot.bin` imports `libScePlayGo` (with a backport that has its own `eboot.bin`, that
-  one is checked);
+  one is checked; a game just installed on the console, whose files the system has not mounted yet,
+  is checked through the `eboot.bin` inside its `app.pkg`);
 - the game's `fakelib/` (or the backport's) has no `libScePlayGo.sprx` yet.
 
 It replaces a `libScePlayGo.sprx` the game or backport ships only when that file is a known older
