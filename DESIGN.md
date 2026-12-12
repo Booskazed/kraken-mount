@@ -235,8 +235,10 @@ until the manifest changes). Toasts follow the console language, not `ui_lang`.
   `"kind": "installed"`, `source` = `/user/app/<TID>` or `/mnt/extN/user/app/<TID>`, `size` = the source's size.
   Inputs: the install's `app.pkg` (an ext copy without one: its dir) plus the backport lib dir. `app0` =
   `/system_ex/app/<TID>` (the system's mount, only read): eboot.bin and `dlc_emu.ini` lookups. PlayGo eboot: the
-  backport's `eboot.bin`, else `/system_ex/app/<TID>/eboot.bin` when it is a file now, else unknown (no pgo_stub,
-  not memoized, logged once per run per title). "Not mounted" means `/system_ex/app/<TID>/eboot.bin` is not a file
+  backport's `eboot.bin`, else `/system_ex/app/<TID>/eboot.bin` when it is a file now, else (internal install, e.g.
+  right after the install finished) the `eboot.bin` inside the install's `app.pkg`, searched without extracting it
+  (`wants_playgo_in_pkg`, not memoized, logged `<TID>: PlayGo import read from <pkg> (system mount not there yet): yes|no`;
+  a retail install's encrypted eboot never matches), else unknown (no pgo_stub, not memoized, logged once per run per title). "Not mounted" means `/system_ex/app/<TID>/eboot.bin` is not a file
   (the install's own eboot, not the backport's). While it is not mounted, `compose_fakelib` takes the PlayGo result
   from the `.ampr` memo (`playgo[2]`) only when no eboot is found (a backport's eboot stays live), and `dlc_emu.ini`
   from the last recorded value: with a backport, `emus` also records `app0_dlc_ini` (the system mount's

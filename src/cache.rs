@@ -1059,6 +1059,9 @@ fn contains(r: &mut impl std::io::Read, needle: &[u8], chunk: usize) -> Result<b
 /// Missing eboot: false. Read error: logged with title id and path, None (taken as false, not memoized).
 fn wants_playgo(src: &Source) -> Option<bool> {
     let Some(path) = eboot(src) else {
+        if let Some(b) = wants_playgo_in_pkg(src) {
+            return Some(b);
+        }
         let mut logged = NO_EBOOT_LOGGED.lock().unwrap_or_else(|e| e.into_inner());
         if !logged.contains(&src.title_id) {
             logged.push(src.title_id.clone());
@@ -1075,6 +1078,56 @@ fn wants_playgo(src: &Source) -> Option<bool> {
             log!("{}: {}: PlayGo check: {e}", src.title_id, path.display());
             None
         }
+    }
+}
+
+/// An installed game whose /system_ex/app/<TID> is not mounted yet (right after its install): its eboot.bin read
+/// straight from the install's app.pkg, so a fresh install gets pgo_stub before its first launch. A retail
+/// install's encrypted eboot never matches (no stub, as before). None: not an internal install, no app.pkg or
+/// no eboot.bin in it, or a read error (logged with title id and path).
+/// ponytail: not memoized (no eboot to key on); it runs only when the fakelib is composed while unmounted.
+fn wants_playgo_in_pkg(src: &Source) -> Option<bool> {
+    if src.kind != Kind::Installed {
+        return None;
+    }
+    let pkg = src.path.join("app.pkg");
+    if !pkg.is_file() {
+        return None;
+    }
+    let found = open(&pkg).and_then(|(io, p)| {
+        let e = p.lookup("eboot.bin").ok_or_else(|| Error::new(ErrorKind::NotFound, "no eboot.bin"))?;
+        contains(&mut EntryReader { p: &p, io: &io, e, off: 0 }, PLAYGO_NEEDLE, CHUNK)
+    });
+    match found {
+        Ok(b) => {
+            log!("{}: PlayGo import read from {} (system mount not there yet): {}", src.title_id, pkg.display(),
+                if b { "yes" } else { "no" });
+            Some(b)
+        }
+        Err(e) => {
+            log!("{}: {}: PlayGo check in the pkg: {e}", src.title_id, pkg.display());
+            None
+        }
+    }
+}
+
+/// One pkg entry as a std::io::Read, for `contains`.
+struct EntryReader<'a> {
+    p: &'a Pkg,
+    io: &'a Io,
+    e: Entry<'a>,
+    off: u64,
+}
+
+impl std::io::Read for EntryReader<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> Result<usize> {
+        if self.off >= self.e.size || buf.is_empty() {
+            return Ok(0);
+        }
+        let want = buf.len().min((self.e.size - self.off) as usize);
+        let n = self.p.read_at(self.io, &self.e, self.off, &mut buf[..want]).map_err(vfs)?;
+        self.off += n as u64;
+        Ok(n)
     }
 }
 
